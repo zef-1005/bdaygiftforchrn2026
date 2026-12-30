@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>hey Charan</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="stage" aria-label="Doodles you can drag, throw and shake"></canvas>
+
+<button id="sound" type="button" class="tag">sound: on</button>
+<button id="gravity" type="button" class="tag">drop everything</button>
+
+<button id="secrets" type="button" class="tag extra">secrets</button>
+<button id="draw" type="button" class="tag extra">draw a toy</button>
+
+<div id="book" class="pop" hidden><div class="note"><h3>Secrets</h3><p>drop one toy onto another</p><ul id="list"></ul><button id="closebook" type="button" class="tag">close</button></div></div>
+<div id="studio" class="pop" hidden><div class="note"><h3>Draw anything</h3>
+  <canvas id="pad" width="320" height="320" aria-label="Drawing pad"></canvas>
+  <div class="row"><button type="button" class="dot on" data-c="#1d1b1a" style="background:#1d1b1a" aria-label="black pen"></button><button type="button" class="dot" data-c="#ee4b3c" style="background:#ee4b3c" aria-label="red pen"></button><button type="button" class="dot" data-c="#2457d6" style="background:#2457d6" aria-label="blue pen"></button><button type="button" class="dot" data-c="#ffd23f" style="background:#ffd23f" aria-label="yellow pen"></button><button type="button" class="dot" data-c="#35a85a" style="background:#35a85a" aria-label="green pen"></button><button type="button" class="dot" data-c="#ff8fb1" style="background:#ff8fb1" aria-label="pink pen"></button></div>
+  <div class="row"><button id="alive" type="button" class="btn">bring it to life</button></div>
+  <div class="row"><button id="wipe" type="button" class="tag">erase</button><button id="shut" type="button" class="tag">close</button></div>
+</div></div>
+
+<main>
+  <section id="start" class="scene">
+    <div class="note"><i class="tape"></i>
+      <h1>psst.<br>Charan.</h1>
+      <button id="begin" type="button" class="btn">open this</button>
+      <p>sound on, trust me</p>
+    </div>
+  </section>
+
+  <section id="talk" class="scene" hidden>
+    <p id="line" aria-live="polite"></p>
+    <p class="hint">tap anywhere</p>
+  </section>
+
+  <section id="party" class="scene" hidden>
+    <h2 aria-label="Happy birthday Charan"></h2>
+    <button id="present" type="button" aria-label="Open your present"><canvas width="360" height="360"></canvas></button>
+    <p id="poke">that's yours. tap it!</p>
+  </section>
+
+  <section id="gift" class="scene" hidden>
+    <div class="note card" role="dialog" aria-labelledby="gh"><i class="tape"></i><i class="tape two"></i>
+      <h2 id="gh">Résonance</h2>
+      <p>I made you a little game.</p>
+      <a id="download" class="btn" href="https://drive.google.com/file/d/13SQcQhzwZDZDeDiL1MJU0Hjha72Aznos/view?usp=sharing" target="_blank" rel="noopener">download your present!</a>
+      <p class="red">laptop / PC only (not your phone, genius)</p>
+      <ol>
+        <li>hit the big button up there</li>
+        <li>grab <b>Résonance.exe</b> from the Drive link</li>
+        <li>double-click it</li>
+        <li>Windows might panic. click <b>More info</b>, then <b>Run anyway</b>. it's totally safe <em>(source: trust me bro 😎)</em></li>
+      </ol>
+      <div class="row">
+        <button id="copy" type="button" class="tag">copy link</button>
+        <button id="play" type="button" class="tag">go mess with the toys</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="toys" class="scene" hidden>
+    <p class="hint">drag, throw, shake, poke</p>
+    <button id="back" type="button" class="btn">back to the present</button>
+  </section>
+</main>
+<noscript><p style="padding:30px">Happy birthday Charan! Turn on JavaScript for the fun part.</p></noscript>
+<script src="doodles.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
