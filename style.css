@@ -26,8 +26,8 @@ h1{font-size:clamp(2.6rem,11vw,4.6rem);margin-bottom:22px}
 #sound{right:12px;rotate:2deg}#gravity{left:12px;rotate:-3deg}
 :focus-visible{outline:3px dashed var(--blue);outline-offset:4px}
 
-#line{font-size:clamp(2.2rem,8vw,5rem);max-width:14em;rotate:-1.5deg;text-wrap:balance;animation:slap .4s cubic-bezier(.2,1.7,.4,1) both;text-shadow:0 0 12px var(--paper),0 0 12px var(--paper),0 0 24px var(--paper)}
-.hint{font-size:1.2rem;margin-top:16px;opacity:.75;text-shadow:0 0 8px var(--paper),0 0 8px var(--paper)}
+#line{font-size:clamp(2.2rem,8vw,5rem);max-width:14em;rotate:-1.5deg;text-wrap:balance;animation:slap .4s cubic-bezier(.2,1.7,.4,1) both;text-shadow:0 0 12px #fff3e8,0 0 12px #fff3e8,0 0 24px #fff3e8}
+.hint{font-size:1.2rem;margin-top:16px;text-shadow:0 0 8px #fff,0 0 8px #fff,0 0 4px #fff}
 
 #party h2{font-size:clamp(2.8rem,11vw,7rem)}
 #party h2 span{display:block;white-space:nowrap}
@@ -66,5 +66,12 @@ h3{font:400 2rem Marker,cursive;color:var(--blue)}
 #list{list-style:none;text-align:left;margin:10px 0 14px;font-size:1.1rem;line-height:1.35}
 #list li{padding:3px 0;opacity:.7}
 #list li.got{opacity:1;font-family:Marker,cursive;color:var(--red)}
-@media (max-height:600px){h1{font-size:2.4rem;margin-bottom:10px}#party h2{font-size:13vh}#gift{padding-top:50px}ol{font-size:1.05rem}}
+#candles{color:#fff;padding-top:60px}
+#wish{color:var(--sun);font-size:clamp(2rem,8vw,3.4rem);line-height:1.1}
+#cake{border:0;background:radial-gradient(circle closest-side,rgba(255,205,90,.5),transparent);cursor:pointer;width:min(82vw,46vh,360px);aspect-ratio:1;touch-action:manipulation}
+#cake.out{background:none}
+#cake canvas{width:100%;height:100%}
+#blowhint{font-size:1.35rem;margin-bottom:14px;max-width:18em}
+[data-scene=candles] #gravity,[data-scene=candles] .extra{display:none}
+@media (max-height:600px){#candles{padding-top:42px}#wish{font-size:1.8rem}#cake{width:40vh}#blowhint{font-size:1.1rem;margin-bottom:6px}#mic{padding:6px 20px}h1{font-size:2.4rem;margin-bottom:10px}#party h2{font-size:13vh}#gift{padding-top:50px}ol{font-size:1.05rem}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}

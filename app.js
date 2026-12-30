@@ -54,13 +54,14 @@
     W = innerWidth; H = innerHeight; dpr = Math.min(devicePixelRatio || 1, 1.75);
     canvas.width = W * dpr; canvas.height = H * dpr;
     S = Math.max(64, Math.min(160, Math.min(W, H) * .2));
-    bg = Doodle.paper(W, H, dpr, '#fbf8ee');
+    bg = Doodle.paper(W, H, dpr, 'rgba(0,0,0,0)');
+    buildLayers();
     toys.forEach(t => {
       if (oldW) { t.x *= W / oldW; t.y *= H / oldH; } else { t.x = t.fx * W; t.y = t.fy * H; }
     });
   }
   const size = t => S * t.scale * (t.big || 1);
-  const active = (t, i) => t.shown;
+  const active = (t, i) => t.shown && scene !== 'candles';
   function reveal(n) {
     let c = 0;
     toys.forEach(t => { if (!t.shown && c < n) { t.shown = true; t.born = performance.now() + c * 110; c++; } });
@@ -151,7 +152,7 @@
   /* ---------- the race: mash the screen to beat the F1 car ---------- */
   function startRace(car, f1) {
     if (race) return;
-    show('toys'); gravity = false; $('#gravity').textContent = 'drop everything';
+    if (scene !== 'toys') toToys(scene); gravity = false; $('#gravity').textContent = 'drop everything';
     race = { car, f1, t: -3, v: 0, said: 4 };
     car.shown = f1.shown = true; car.ride = f1.ride = null;
     car.x = f1.x = size(car); f1.y = H * .42; car.y = H * .66; car.a = f1.a = 0;
@@ -231,7 +232,9 @@
         return;
       }
     }
-    if (scene === 'talk') next(); else confetti(e.clientX, e.clientY, 14, 260);
+    if (e.clientY < 80) { swing = 1; tune([659, 784, 988], .07); return; }
+    firework(e.clientX, e.clientY);
+    if (scene === 'talk') next();
   });
   canvas.addEventListener('pointermove', e => {
     canvas.style.cursor = held ? 'grabbing' : toys.some((t, i) => active(t, i) && Math.hypot(e.clientX - t.x, e.clientY - t.y) < size(t) * .45) ? 'grab' : 'default';
@@ -264,20 +267,186 @@
     jolt = performance.now(); toys.forEach(t => { t.vx += rand(-700, 700); t.vy += rand(-800, 400); t.va += rand(-8, 8); });
   });
 
+  /* ---------- skies and depth layers ---------- */
+  const SKIES = { peach: [255, 225, 200, 255, 176, 150], blue: [30, 134, 255, 140, 228, 255], purple: [30, 12, 66, 98, 44, 140] };
+  const sky = [...SKIES.peach];
+  let layers = [], tiltX = 0, tiltY = 0, lookX = 0, lookY = 0, swing = 0, partied = false;
+  const PAD = 50;   // spare edge so shifted layers never show a gap
+  function layer(depth, paint) {
+    const c = document.createElement('canvas'); c.width = (W + PAD * 2) * dpr; c.height = (H + PAD * 2) * dpr;
+    const g = c.getContext('2d'); g.scale(dpr, dpr); g.lineCap = g.lineJoin = 'round'; paint(g, W + PAD * 2, H + PAD * 2);
+    return { c, depth };
+  }
+  function buildLayers() {
+    layers = [
+      layer(8, (g, w, h) => {   // far: little stars
+        for (let i = 0; i < w * h / 14000; i++) {
+          const x = rand(0, w), y = rand(0, h * .8), s = rand(3, 7);
+          g.strokeStyle = i % 3 ? '#fff' : '#ffd23f'; g.lineWidth = 2; g.beginPath();
+          g.moveTo(x - s, y); g.lineTo(x + s, y); g.moveTo(x, y - s); g.lineTo(x, y + s); g.stroke();
+        }
+      }),
+      layer(20, (g, w, h) => {   // middle: clouds
+        const n = Math.max(4, w / 260 | 0);
+        for (let i = 0; i < n; i++) {
+          const x = (i + rand(.2, .8)) * w / n, y = rand(.14, .62) * h, s = rand(22, 40);
+          g.fillStyle = 'rgba(255,255,255,.38)'; g.beginPath();
+          [[-1.3, .25, .7], [-.4, -.2, 1], [.6, 0, .85], [1.4, .3, .6]].forEach(([dx, dy, r]) => { g.moveTo(x + dx * s + r * s, y + dy * s); g.arc(x + dx * s, y + dy * s, r * s, 0, 7); });
+          g.fill();
+        }
+      }),
+      layer(40, (g, w, h) => {   // near: two rows of hills
+        [[.84, 'rgba(53,168,90,.34)'], [.9, 'rgba(36,87,214,.3)']].forEach(([top, col], n) => {
+          g.beginPath(); g.moveTo(0, h);
+          for (let x = 0; x <= w + 40; x += 40) g.lineTo(x, h * top + Math.sin(x / 130 + n * 2) * 28 + rand(-3, 3));
+          g.lineTo(w, h); g.closePath(); g.fillStyle = col; g.fill(); g.strokeStyle = 'rgba(29,27,26,.35)'; g.lineWidth = 3; g.stroke();
+        });
+      }),
+    ];
+  }
+  function drawBackdrop(dt) {
+    const mood = scene === 'candles' ? (lit ? 'purple' : 'blue') : scene === 'start' || scene === 'talk' || !partied ? 'peach' : 'blue';
+    const k = Math.min(1, dt * 2.5);
+    SKIES[mood].forEach((v, i) => sky[i] += (v - sky[i]) * k);
+    const g = ctx.createLinearGradient(0, 0, 0, H), c = i => `rgb(${sky[i] | 0},${sky[i + 1] | 0},${sky[i + 2] | 0})`;
+    g.addColorStop(0, c(0)); g.addColorStop(1, c(3));
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    ctx.drawImage(bg, 0, 0, W, H);
+    lookX += (tiltX - lookX) * Math.min(1, dt * 6); lookY += (tiltY - lookY) * Math.min(1, dt * 6);
+    layers.forEach(l => ctx.drawImage(l.c, -PAD + lookX * l.depth, -PAD + lookY * l.depth, W + PAD * 2, H + PAD * 2));
+  }
+  const clamp1 = v => Math.max(-1, Math.min(1, v));
+  addEventListener('pointermove', e => { if (calm || e.pointerType !== 'mouse') return; tiltX = clamp1(1 - e.clientX / W * 2); tiltY = clamp1(1 - e.clientY / H * 2) * .5; });
+  let restBeta = null;
+  addEventListener('deviceorientation', e => {
+    if (calm || e.gamma == null) return;
+    if (restBeta === null) restBeta = e.beta;
+    const turn = screen.orientation?.angle || 0, lr = e.gamma, fb = e.beta - restBeta;
+    const [x, y] = turn === 90 ? [fb, -lr] : turn === 270 ? [-fb, lr] : [lr, fb];
+    tiltX = clamp1(x / 25); tiltY = clamp1(y / 25) * .6;
+  });
+  async function askTilt() {   // iPhones only allow this from a tap
+    try { if (!calm) await window.DeviceOrientationEvent?.requestPermission?.(); } catch {}
+  }
+
+  /* ---------- bunting and fireworks ---------- */
+  function drawBunting(dt, t) {
+    swing = Math.max(0, swing - dt * .6);
+    const n = Math.max(7, W / 58 | 0), sag = i => 4 + Math.sin((i % 7) / 7 * Math.PI) * 24;
+    ctx.strokeStyle = '#1d1b1a'; ctx.lineWidth = 2.5; ctx.beginPath();
+    for (let i = 0; i <= n; i++) ctx[i ? 'lineTo' : 'moveTo'](i * W / n, sag(i));
+    ctx.stroke();
+    for (let i = 0; i < n; i++) {
+      const w = W / n * .72;
+      ctx.save(); ctx.translate((i + .5) * W / n, (sag(i) + sag(i + 1)) / 2);
+      if (!calm) ctx.rotate(Math.sin(t * 1.4 + i) * .05 + Math.sin(t * 11 + i * .8) * .55 * swing);
+      ctx.beginPath(); ctx.moveTo(-w / 2, 0); ctx.lineTo(w / 2, 1); ctx.lineTo(1, 32); ctx.closePath();
+      ctx.fillStyle = COLORS[i % 5]; ctx.fill(); ctx.stroke(); ctx.restore();
+    }
+  }
+  let bursts = [];
+  function firework(x, y, quiet) {
+    if (bursts.length > 14) bursts.shift();
+    bursts.push({ x, y, t: 0, c: pick(COLORS), d: pick(COLORS), r: rand(55, 95), a: rand(0, 6) });
+    if (!quiet) { tone(rand(500, 900), .25, 'sine', .06, 0, 120); }
+  }
+  function drawFireworks(dt) {
+    bursts = bursts.filter(b => (b.t += dt) < .9);
+    bursts.forEach(b => {
+      const p = calm ? .7 : 1 - (1 - b.t / .9) ** 3;
+      ctx.save(); ctx.globalAlpha = 1 - (b.t / .9) ** 2; ctx.lineCap = 'round';
+      for (let i = 0; i < 12; i++) {
+        const a = b.a + i * Math.PI / 6, far = b.r * p * (i % 2 ? .7 : 1), near = far * .55, col = i % 2 ? b.d : b.c;
+        const x = b.x + Math.cos(a) * far, y = b.y + Math.sin(a) * far + p * p * 14;
+        for (const [width, ink] of [[9, '#fff'], [5, col]]) {
+          ctx.lineWidth = width; ctx.strokeStyle = ink; ctx.beginPath();
+          ctx.moveTo(b.x + Math.cos(a) * near, b.y + Math.sin(a) * near); ctx.quadraticCurveTo((b.x + x) / 2 + 4, (b.y + y) / 2 - 4, x, y); ctx.stroke();
+        }
+      }
+      ctx.restore();
+    });
+  }
+
+  /* ---------- candles ---------- */
+  const cakeCtx = $('#cake canvas').getContext('2d');
+  let lit = 31, mic = null, micTry = 0, cakeFrame = 0;
+  function drawCake() {
+    cakeCtx.clearRect(0, 0, 400, 400); cakeCtx.drawImage(frames('bigcake', lit)[cakeFrame], 0, 0, 400, 400);
+  }
+  setInterval(() => { if (scene === 'candles') { cakeFrame = calm ? 0 : (cakeFrame + 1) % 3; drawCake(); } }, 170);
+  function hush() {   // cut the music so the mic hears him, not the song
+    clearTimeout(songTimer);
+    if (!ac) return;
+    master.disconnect(); master = ac.createGain(); master.connect(ac.destination); master.gain.value = sound ? 1 : 0;
+  }
+  function stopMic() {
+    micTry++;
+    if (!mic) return;
+    clearInterval(mic.timer); mic.source.disconnect(); mic.stream.getTracks().forEach(t => t.stop()); mic = null;
+  }
+  function candles() {
+    show('candles'); hush(); lit = 31; drawCake();
+    $('#cake').classList.remove('out'); $('#mic').hidden = false;
+    $('#wish').textContent = 'make a wish, Charan'; $('#blowhint').textContent = 'blow into your mic, or tap the flames';
+  }
+  function putOut(i) {
+    if (!(lit >> i & 1)) return;
+    lit &= ~(1 << i); drawCake(); tone(500, .18, 'sine', .07, 0, 120);
+    if (lit) return;
+    stopMic(); $('#cake').classList.add('out'); $('#mic').hidden = true;
+    $('#wish').textContent = 'yayyy!'; $('#blowhint').textContent = 'wish locked in.';
+    for (let n = 0; n < 7; n++) setTimeout(() => { if (scene !== 'candles') return; firework(rand(.1, .9) * W, rand(.15, .6) * H); confetti(rand(.1, .9) * W, H * .35, 35, 480); }, n * 260);
+    tune([523, 659, 784, 1047], .12);
+    setTimeout(() => { if (scene === 'candles') { show('gift'); $('#download').focus({ preventScroll: true }); } }, 2800);
+  }
+  const nextLit = () => [0, 1, 2, 3, 4].find(i => lit >> i & 1);
+  $('#cake').onclick = e => {
+    wake(); if (!lit) return;
+    const box = e.currentTarget.querySelector('canvas').getBoundingClientRect();
+    let i = nextLit();
+    if (e.detail) {   // real tap: take the lit candle nearest the finger
+      const x = (e.clientX - box.left) / box.width * 224 - 12;
+      for (let n = 0; n < 5; n++) if (lit >> n & 1 && Math.abs(60 + n * 20 - x) < Math.abs(60 + i * 20 - x)) i = n;
+    }
+    putOut(i);
+  };
+  $('#mic').onclick = async () => {
+    wake(); stopMic(); const mine = micTry;
+    const hint = $('#blowhint'), button = $('#mic');
+    const fail = why => { hint.textContent = why + ' tap the flames instead.'; button.hidden = true; };
+    if (!navigator.mediaDevices?.getUserMedia || !ac) return fail("the mic doesn't work in this browser.");
+    button.hidden = true; hint.textContent = 'allow the mic...';
+    let stream;
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }); }
+    catch (e) { if (mine === micTry) fail(e.name === 'NotFoundError' ? 'no mic found.' : "couldn't use the mic."); return; }
+    if (mine !== micTry || scene !== 'candles' || !lit) return stream.getTracks().forEach(t => t.stop());
+    const source = ac.createMediaStreamSource(stream), ear = ac.createAnalyser(); ear.fftSize = 1024; source.connect(ear);
+    const data = new Uint8Array(ear.fftSize);
+    let ticks = 0, floor = 0, loud = 0;
+    hint.textContent = 'shh, listening...';
+    mic = { stream, source, timer: setInterval(() => {
+      ear.getByteTimeDomainData(data);
+      const level = Math.sqrt(data.reduce((s, v) => s + ((v - 128) / 128) ** 2, 0) / data.length);
+      if (++ticks <= 12) { floor += level / 12; if (ticks === 12) hint.textContent = 'now BLOW! (or tap the flames)'; return; }
+      loud = level > Math.min(.35, Math.max(.1, floor * 3 + .03)) ? loud + 1 : 0;
+      if (loud >= 4) { loud = 1; putOut(nextLit()); }
+    }, 50) };
+  };
+
   /* ---------- frame ---------- */
   let last = performance.now();
   function frame(now) {
     requestAnimationFrame(frame);
     const dt = Math.min(.033, (now - last) / 1000); last = now;
     const t = now / 1000, boil = calm ? 0 : (now / 170 | 0) % 3;
-    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(bg, 0, 0);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    drawBackdrop(dt, t);
     if (disco > 0) {
       disco -= dt; const beat = disco * 2.3 | 0;
       ctx.globalAlpha = calm ? .15 : .32; ctx.fillStyle = COLORS[beat % 5]; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1;
       if (beat !== ((disco + dt) * 2.3 | 0)) toys.forEach(o => { o.vy -= 180; o.va += rand(-4, 4); o.pop = 1; });
     }
     if (race) { runRace(dt); if (race) finishLine(); }
+    drawBunting(dt, t);
     bump();
     const near = held && partner(held);
     if (near) { ctx.setLineDash([9, 9]); ctx.lineWidth = 4; ctx.strokeStyle = '#2457d6'; ctx.beginPath(); ctx.arc(near.x, near.y, size(near) * .55, t * 2, t * 2 + 6.28); ctx.stroke(); ctx.setLineDash([]); }
@@ -319,6 +488,7 @@
       b.vy += 700 * dt; b.vx *= .985; b.vy *= .985; b.x += b.vx * dt; b.y += b.vy * dt; b.a += b.va * dt;
       ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.a); ctx.fillStyle = b.c; ctx.fillRect(-b.w / 2, -b.w * .25 * Math.sin(b.a * 2), b.w, b.w * .5 * Math.sin(b.a * 2) + 1); ctx.restore();
     }
+    drawFireworks(dt);
     ctx.textAlign = 'center'; ctx.lineJoin = 'round'; ctx.font = `${Math.max(22, S * .24)}px Marker, cursive`;
     for (let i = words.length - 1; i >= 0; i--) {
       const w = words[i]; w.t -= dt; w.y -= 50 * dt; if (w.t <= 0) { words.splice(i, 1); continue; }
@@ -330,7 +500,12 @@
   /* ---------- what gets said ---------- */
   const LINES = ['hey.', 'so... somebody got a year older today.', "and a boring 'hbd' text wasn't gonna cut it.", 'I got a surprise for you.'];
   let scene = 'start', step = 0, timer, lastTap = 0, rain;
-  function show(id) { scene = id; document.querySelectorAll('.scene').forEach(s => s.hidden = s.id !== id); clearInterval(rain); }
+  let from = 'gift';   // where the back button returns to
+  function toToys(origin) {
+    from = origin; clearTimeout(timer); show('toys');
+    $('#back').textContent = origin === 'gift' ? 'back to the present' : 'go back';
+  }
+  function show(id) { scene = id; document.body.dataset.scene = id; if (id !== 'candles') stopMic(); document.querySelectorAll('.scene').forEach(s => s.hidden = s.id !== id); clearInterval(rain); }
   function talk() {
     const p = $('#line'); p.textContent = LINES[step];
     p.style.animation = 'none'; p.offsetWidth; p.style.animation = '';
@@ -343,7 +518,7 @@
     if (++step < LINES.length) talk(); else party();
   }
   function party() {
-    show('party'); reveal(toys.length); song(); document.body.classList.add('partied'); count();
+    partied = true; show('party'); reveal(toys.length); song(); document.body.classList.add('partied'); count();
     let n = 0;
     $('#party h2').innerHTML = ['Happy', 'Birthday', 'Charan!'].reduce((html, word) =>
       html + `<span>${[...word].map(ch => `<b aria-hidden="true" style="color:${COLORS[n % 5]};animation-delay:${n * .045}s,${.8 + n++ * .09}s">${ch}</b>`).join('')}</span> `, '');
@@ -364,13 +539,13 @@
       const r = p.getBoundingClientRect(); confetti(r.x + r.width / 2, r.y + r.height / 2, 180, 800); tone(200, .35, 'square', .18, 0, 50);
       toys.forEach(t => { t.vx += (t.x - W / 2) * 1.8; t.vy += (t.y - H / 2) * 1.8; t.va += rand(-9, 9); });
       p.classList.remove('going'); $('#poke').textContent = "that's yours. tap it!";
-      show('gift'); $('#download').focus({ preventScroll: true });
+      if (scene === 'party') candles();
     }, 1300);
   };
 
-  $('#begin').onclick = () => { wake(); step = 0; lastTap = performance.now(); show('talk'); talk(); };
-  $('#play').onclick = () => show('toys');
-  $('#back').onclick = () => show('gift');
+  $('#begin').onclick = async () => { wake(); await askTilt(); if (scene !== 'start') return; step = 0; lastTap = performance.now(); show('talk'); talk(); };
+  $('#play').onclick = () => toToys('gift');
+  $('#back').onclick = () => { race = null; show(from); if (from === 'talk') talk(); };
   $('#gravity').onclick = e => {
     wake(); gravity = !gravity; e.currentTarget.textContent = gravity ? 'float again' : 'drop everything';
     toys.forEach(t => { t.va += rand(-3, 3); if (!gravity) t.vy -= rand(250, 700); });
